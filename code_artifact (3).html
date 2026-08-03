@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✏️</text></svg>">
+    <title>ことばをつなごう！たのしい ぶんしょう づくり</title>
+
+    <!-- Google Fonts: Klee One -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        klee: ['"Klee One"', 'cursive', 'sans-serif'],
+                    },
+                    colors: {
+                        pastelBg: '#FFFDF0',
+                        cardNoun: '#E0F2FE',
+                        cardParticle: '#FCE7F3',
+                        cardVerb: '#FEF3C7',
+                        cardAdverb: '#DCFCE7',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            font-family: 'Klee One', cursive, sans-serif !important;
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            background-color: #FFFDF0;
+            overscroll-behavior: none;
+            overflow: hidden;
+            height: 100vh;
+            height: 100dvh;
+        }
+
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 2s infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .word-card {
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+            transition: all 0.12s ease;
+        }
+        .word-card:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
+        }
+
+        #fxCanvas {
+            pointer-events: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="bg-pastelBg text-gray-800 h-screen h-[100dvh] flex flex-col justify-between select-none overflow-hidden p-1.5 sm:p-3">
+
+    <!-- アニメーション・花丸演出用 Canvas -->
+    <canvas id="fxCanvas"></canvas>
+
+    <!-- ==================== 1. スタート画面 ==================== -->
+    <div id="startScreen" class="fixed inset-0 z-40 bg-amber-50 flex flex-col items-center justify-between p-3 sm:p-6">
+        <!-- 教員用設定ボタン (右上: トリプルタップ) -->
+        <div class="w-full flex justify-end items-center">
+            <button id="teacherSettingBtn" class="flex items-center gap-2 px-3 py-1 bg-amber-200/60 text-amber-900 rounded-full text-xs sm:text-sm font-bold active:bg-amber-300">
+                <span>⚙️ せんせい用</span>
+                <span id="tripleTapHint" class="text-[10px] sm:text-xs bg-amber-300 px-2 py-0.5 rounded-full text-amber-900">3かいタップ</span>
+            </button>
+        </div>
+
+        <!-- タイトルエリア -->
+        <div class="flex flex-col items-center text-center my-auto">
+            <div class="text-4xl sm:text-6xl mb-2 sm:mb-3 animate-bounce-slow">✏️🐱🌸</div>
+            <h1 class="text-xl sm:text-4xl font-bold text-amber-800 tracking-wider mb-1.5 leading-tight">
+                ことばをつなごう！<br>
+                <span class="text-lg sm:text-3xl text-amber-600">たのしい ぶんしょう づくり</span>
+            </h1>
+            <p class="text-xs sm:text-base text-amber-700 mt-1 font-bold">カードをえらんで、ぶんしょうをつくろう！</p>
+        </div>
+
+        <!-- はじめるボタン -->
+        <div class="w-full max-w-xs mb-4 sm:mb-6">
+            <button id="startAppBtn" type="button" class="w-full py-3.5 sm:py-5 text-xl sm:text-3xl font-bold text-white bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 rounded-2xl shadow-lg border-b-4 sm:border-b-6 border-emerald-700 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                <span>▶️ はじめる</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 2. メイン学習画面 ==================== -->
+    <div id="mainScreen" class="hidden flex-1 flex flex-col justify-between max-w-3xl mx-auto w-full h-full gap-1.5 sm:gap-2 py-0.5 overflow-hidden">
+        
+        <!-- ヘッダー -->
+        <header class="flex justify-between items-center bg-white/90 backdrop-blur rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 shadow-sm border-2 border-amber-200 flex-shrink-0">
+            <div class="flex items-center gap-2">
+                <button id="backToStartBtn" class="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-gray-100 rounded-lg sm:rounded-xl text-xs sm:text-base font-bold text-gray-700 active:bg-gray-200 border border-gray-300">
+                    🏠 もどる
+                </button>
+                <div id="modeBadge" class="bg-amber-100 text-amber-800 text-xs sm:text-base font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg sm:rounded-xl border border-amber-300">
+                    問題 1/10
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button id="speakWholePromptBtn" class="px-2.5 py-1 sm:px-3 sm:py-1.5 bg-amber-400 hover:bg-amber-500 active:bg-amber-600 text-amber-950 rounded-lg sm:rounded-xl font-bold text-xs sm:text-base shadow border-b-2 border-amber-600 flex items-center gap-1">
+                    🔊 おてほん
+                </button>
+            </div>
+        </header>
+
+        <!-- お題エリア (絵文字のみ表示) -->
+        <div id="promptArea" class="bg-white rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 text-center shadow-inner border-2 border-amber-100 flex items-center justify-center gap-2 flex-shrink-0">
+            <span id="promptEmoji" class="text-3xl sm:text-5xl tracking-widest">🐱 🐟 🍽️</span>
+        </div>
+
+        <!-- 選択スロットエリア -->
+        <main class="flex-1 flex flex-col justify-center min-h-0 my-0.5">
+            <div class="text-[11px] sm:text-xs font-bold text-amber-800/80 mb-0.5 text-center flex-shrink-0">👇 ここに カードが はいるよ</div>
+            <div id="sentenceSlotsContainer" class="bg-amber-100/70 p-1.5 sm:p-3 rounded-xl sm:rounded-2xl border-2 sm:border-3 border-dashed border-amber-300 flex-1 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 min-h-[65px] overflow-y-auto">
+            </div>
+        </main>
+
+        <!-- 単語カード選択エリア -->
+        <section class="bg-white/90 rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 shadow-md border-2 border-amber-200 flex-shrink-0 flex flex-col">
+            <div class="text-[11px] sm:text-xs font-bold text-gray-500 mb-1 text-center flex-shrink-0">カードを タップして えらんでね</div>
+            <div id="wordBankContainer" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 overflow-y-auto max-h-[120px] sm:max-h-[150px] p-0.5">
+            </div>
+        </section>
+
+        <!-- 操作ボタン群 -->
+        <footer class="flex gap-1.5 sm:gap-2 justify-between items-center flex-shrink-0 pt-0.5">
+            <button id="clearBtn" class="flex-1 py-2 sm:py-2.5 bg-rose-100 hover:bg-rose-200 active:bg-rose-300 text-rose-800 rounded-lg sm:rounded-xl font-bold text-xs sm:text-base border-2 border-rose-300 shadow flex items-center justify-center gap-0.5">
+                🔄 やりなおす
+            </button>
+            
+            <button id="listenCurrentBtn" class="flex-1 py-2 sm:py-2.5 bg-sky-100 hover:bg-sky-200 active:bg-sky-300 text-sky-800 rounded-lg sm:rounded-xl font-bold text-xs sm:text-base border-2 border-sky-300 shadow flex items-center justify-center gap-0.5">
+                🔊 きいてみる
+            </button>
+
+            <button id="checkBtn" class="flex-[1.3] py-2 sm:py-2.5 bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white rounded-lg sm:rounded-xl font-bold text-sm sm:text-lg border-b-3 sm:border-b-4 border-emerald-700 shadow-md flex items-center justify-center gap-0.5">
+                ✨ できた！
+            </button>
+        </footer>
+    </div>
+
+    <!-- ==================== 3. 教員用設定モーダル ==================== -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border-4 border-amber-400 overflow-hidden">
+            <div class="bg-amber-400 p-4 flex justify-between items-center text-amber-950">
+                <h2 class="text-xl font-bold flex items-center gap-2">⚙️ 教員用 設定画面</h2>
+                <button id="closeSettingsBtn" class="text-2xl font-bold bg-amber-200 hover:bg-amber-300 w-10 h-10 rounded-full flex items-center justify-center">✖</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto flex-1 space-y-6 text-gray-800 text-base">
+                <div>
+                    <label class="block font-bold text-amber-900 mb-2">■ 難易度（文章の単語数）</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button class="diff-btn px-3 py-2 rounded-xl border-2 font-bold text-center border-amber-300 bg-amber-50" data-level="2">
+                            2語文<br><span class="text-xs font-normal">（主語＋動詞）</span>
+                        </button>
+                        <button class="diff-btn px-3 py-2 rounded-xl border-2 font-bold text-center border-amber-300 bg-amber-50" data-level="3">
+                            3語文<br><span class="text-xs font-normal">（主語＋目的＋動詞）</span>
+                        </button>
+                        <button class="diff-btn px-3 py-2 rounded-xl border-2 font-bold text-center border-amber-300 bg-amber-50" data-level="free">
+                            フリー作成<br><span class="text-xs font-normal">（自由に並べる）</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-amber-900 mb-2">■ 音声読み上げスピード</label>
+                    <div class="flex items-center gap-3">
+                        <span class="text-sm font-bold">ゆっくり</span>
+                        <input type="range" id="speechRateInput" min="0.5" max="1.3" step="0.1" value="0.8" class="flex-1 h-3 bg-amber-200 rounded-lg appearance-none cursor-pointer">
+                        <span class="text-sm font-bold">はやい</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="flex items-center gap-3 font-bold text-amber-900 cursor-pointer">
+                        <input type="checkbox" id="shuffleCardsCheck" class="w-6 h-6 rounded text-amber-600 border-amber-300 focus:ring-amber-500">
+                        <span>選択カードの順序を毎回シャッフルする</span>
+                    </label>
+                </div>
+
+                <div class="pt-4 border-t border-gray-200">
+                    <label class="block font-bold text-amber-900 mb-2">■ データリセット</label>
+                    <button id="resetSettingsBtn" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-xl font-bold text-sm">
+                        設定と学習状況を初期化
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 p-4 border-t border-gray-200 text-right">
+                <button id="saveSettingsBtn" class="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl text-lg shadow">
+                    保存してとじる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 定数・設定データ保存キー
+        const STORAGE_KEY = 'app_hiragana_sentence_settings_v1';
+
+        // アプリ状態
+        const appState = {
+            level: '3', // デフォルトを3語文（5枚カードで文章作成）に設定
+            speechRate: 0.8,
+            shuffle: true,
+            currentQuestionIndex: 0,
+            selectedWords: [],
+            currentQuestions: [] // ランダム化された問題リストを保持
+        };
+
+        // 問題データ定義（2語文・3語文ともに10問ずつ）
+        const questionsData = {
+            '2': [
+                { id: 'q2_1', emoji: '🐱 🐾 🏃', target: ['ねこ', 'が', 'はしる'] },
+                { id: 'q2_2', emoji: '🐶 🐾 💬', target: ['いぬ', 'が', 'なく'] },
+                { id: 'q2_3', emoji: '🕊️ ☁️ ✨', target: ['とり', 'が', 'とぶ'] },
+                { id: 'q2_4', emoji: '🐟 🌊 ✨', target: ['さかな', 'が', 'およぐ'] },
+                { id: 'q2_5', emoji: '🌧️ ☔ 💧', target: ['あめ', 'が', 'ふる'] },
+                { id: 'q2_6', emoji: '🐰 🥕 😋', target: ['うさぎ', 'が', 'たべる'] },
+                { id: 'q2_7', emoji: '🚶‍♂️ 👟 💨', target: ['ひと', 'が', 'あるく'] },
+                { id: 'q2_8', emoji: '🚗 🛞 💨', target: ['くるま', 'が', 'はしる'] },
+                { id: 'q2_9', emoji: '🌸 🌿 ✨', target: ['はな', 'が', 'さく'] },
+                { id: 'q2_10', emoji: '☀️ ☁️ ✨', target: ['たいよう', 'が', 'のぼる'] }
+            ],
+            '3': [
+                { id: 'q3_1', emoji: '🐱 🐟 🍽️', target: ['ねこ', 'が', 'さかな', 'を', 'たべる'] },
+                { id: 'q3_2', emoji: '🐰 🥕 😋', target: ['うさぎ', 'が', 'にんじん', 'を', 'たべる'] },
+                { id: 'q3_3', emoji: '👧 📖 👓', target: ['こども', 'が', 'ほん', 'を', 'よむ'] },
+                { id: 'q3_4', emoji: '🐻 🥛 🥤', target: ['くま', 'が', 'みず', 'を', 'のむ'] },
+                { id: 'q3_5', emoji: '🐶 🦴 😋', target: ['いぬ', 'が', 'ほね', 'を', 'たべる'] },
+                { id: 'q3_6', emoji: '🐒 🍌 😋', target: ['さる', 'が', 'ばなな', 'を', 'たべる'] },
+                { id: 'q3_7', emoji: '🐘 🍎 😋', target: ['ぞう', 'が', 'りんご', 'を', 'たべる'] },
+                { id: 'q3_8', emoji: '👨 📰 👓', target: ['おとうさん', 'が', 'しんぶん', 'を', 'よむ'] },
+                { id: 'q3_9', emoji: '👩 🎂 🍳', target: ['おかあさん', 'が', 'けーき', 'を', 'つくる'] },
+                { id: 'q3_10', emoji: '👦 🍇 😋', target: ['こども', 'が', 'ぶどう', 'を', 'たべる'] }
+            ],
+            'free': [
+                { id: 'q_free', emoji: '🎨 ✏️ ✨', target: [] }
+            ]
+        };
+
+        // フリーモード用カードバンク
+        const freeModeCards = [
+            { text: 'ねこ', type: 'noun' },
+            { text: 'いぬ', type: 'noun' },
+            { text: 'うさぎ', type: 'noun' },
+            { text: 'ともだち', type: 'noun' },
+            { text: 'りんご', type: 'noun' },
+            { text: 'ごはん', type: 'noun' },
+            { text: 'が', type: 'particle' },
+            { text: 'を', type: 'particle' },
+            { text: 'に', type: 'particle' },
+            { text: 'で', type: 'particle' },
+            { text: 'たべる', type: 'verb' },
+            { text: 'のむ', type: 'verb' },
+            { text: 'はしる', type: 'verb' },
+            { text: 'あそぶ', type: 'verb' },
+            { text: 'たのしく', type: 'adverb' },
+            { text: 'はやく', type: 'adverb' }
+        ];
+
+        /* Web Audio API 音声効果音合成 */
+        const sound = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) this.ctx = new AudioContextClass();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playPop() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            },
+            playSuccess() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0.3, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.3);
+                });
+            },
+            playClear() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(500, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(250, this.ctx.currentTime + 0.12);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.12);
+            },
+            playWrong() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc1.type = 'sawtooth';
+                osc2.type = 'sawtooth';
+                // 低いブーという唸り音
+                osc1.frequency.setValueAtTime(140, now);
+                osc2.frequency.setValueAtTime(145, now);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + 0.45);
+            }
+        };
+
+        /* Web Speech API 音声読み上げ */
+        function speakText(text, callback) {
+            if (!('speechSynthesis' in window)) {
+                if (callback) callback();
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ja-JP';
+            utterance.rate = appState.speechRate || 0.8;
+            if (callback) {
+                utterance.onend = callback;
+                utterance.onerror = callback;
+            }
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /* 画面データ読み書き (localStorage) */
+        function loadSettings() {
+            try {
+                const data = localStorage.getItem(STORAGE_KEY);
+                if (data) {
+                    const parsed = JSON.parse(data);
+                    if (parsed.level) appState.level = parsed.level;
+                    if (parsed.speechRate) appState.speechRate = parsed.speechRate;
+                    if (parsed.shuffle !== undefined) appState.shuffle = parsed.shuffle;
+                }
+            } catch (e) {
+                console.error("Failed to load settings:", e);
+            }
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    level: appState.level,
+                    speechRate: appState.speechRate,
+                    shuffle: appState.shuffle
+                }));
+            } catch (e) {
+                console.error("Failed to save settings:", e);
+            }
+        }
+
+        // 問題リストをランダムにシャッフルして初期化する関数
+        function initQuestions() {
+            const originalList = questionsData[appState.level] || questionsData['3'];
+            const list = [...originalList];
+            
+            // フィッシャー–イェーツのシャッフルアルゴリズムでランダム化
+            for (let i = list.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [list[i], list[j]] = [list[j], list[i]];
+            }
+            appState.currentQuestions = list;
+            appState.currentQuestionIndex = 0;
+        }
+
+        // 現在の問題取得
+        function getCurrentQuestion() {
+            const list = appState.currentQuestions && appState.currentQuestions.length > 0 
+                ? appState.currentQuestions 
+                : (questionsData[appState.level] || questionsData['3']);
+            const idx = appState.currentQuestionIndex % list.length;
+            return list[idx];
+        }
+
+        // 品詞判定 helper
+        function getWordType(word) {
+            if (['が', 'を', 'に', 'へ', 'と', 'で'].includes(word)) return 'particle';
+            if (['たべる', 'はしる', 'なく', 'とぶ', 'およぐ', 'ふる', 'よむ', 'おう', 'あそぶ', 'のむ', 'あるく', 'みる', 'いく', 'のる', 'ける', 'つくる'].includes(word)) return 'verb';
+            if (['たのしく', 'はやく', 'ゆっくり'].includes(word)) return 'adverb';
+            return 'noun';
+        }
+
+        // フリー作成時の文法チェック（文章になっているか判定）
+        function isValidSentence(words) {
+            if (!words || words.length < 2) return false;
+
+            // 最後の単語が動詞で終わっているか
+            const lastWord = words[words.length - 1];
+            if (lastWord.type !== 'verb') return false;
+
+            let i = 0;
+            let nounPhraseCount = 0; // (名詞 + 助詞) のペアの数
+
+            while (i < words.length - 1) {
+                if (words[i].type === 'noun') {
+                    // 名詞の直後は助詞でなければならない
+                    if (i + 1 < words.length && words[i + 1].type === 'particle') {
+                        nounPhraseCount++;
+                        i += 2;
+                    } else {
+                        return false;
+                    }
+                } else if (words[i].type === 'adverb') {
+                    // 副詞は動詞の直前（文末から2番目の位置）のみ許可
+                    if (i === words.length - 2 && words[i + 1].type === 'verb') {
+                        i++;
+                    } else {
+                        return false;
+                    }
+                } else {
+                    return false; // 助詞単独や動詞が途中に来るなどは不可
+                }
+            }
+
+            // 名詞＋助詞のペアが1つ以上あり、最後が動詞で終わっていれば文章として成立
+            return i === words.length - 1 && nounPhraseCount >= 1;
+        }
+
+        // ゲーム画面全体描画
+        function renderGame() {
+            const q = getCurrentQuestion();
+            
+            // ヘッダー情報
+            const list = appState.currentQuestions && appState.currentQuestions.length > 0
+                ? appState.currentQuestions
+                : (questionsData[appState.level] || questionsData['3']);
+            const modeBadge = document.getElementById('modeBadge');
+            const promptArea = document.getElementById('promptArea');
+
+            if (appState.level === 'free') {
+                modeBadge.innerText = 'フリー作成';
+                // フリー作成時はお題（絵文字）エリアを隠して選択肢のみにする
+                promptArea.classList.add('hidden');
+            } else {
+                modeBadge.innerText = `問題 ${appState.currentQuestionIndex + 1}/${list.length}`;
+                promptArea.classList.remove('hidden');
+                document.getElementById('promptEmoji').innerText = q.emoji;
+            }
+
+            renderSentenceSlots();
+            renderWordBank();
+        }
+
+        // お手本音声をしゃべる補助関数
+        function speakPromptOtehon() {
+            const q = getCurrentQuestion();
+            if (appState.level === 'free') {
+                speakText('すきな カードを ならべてね');
+            } else if (q.target && q.target.length > 0) {
+                speakText(q.target.join(''));
+            }
+        }
+
+        // スロット描画（選択済みカード）
+        function renderSentenceSlots() {
+            const container = document.getElementById('sentenceSlotsContainer');
+            container.innerHTML = '';
+
+            if (appState.selectedWords.length === 0) {
+                const placeholder = document.createElement('div');
+                placeholder.className = 'text-amber-800/40 font-bold text-sm sm:text-base py-4 select-none';
+                placeholder.innerText = 'カードを タップして ここに ならべよう';
+                container.appendChild(placeholder);
+                return;
+            }
+
+            appState.selectedWords.forEach((wordObj, idx) => {
+                const card = createCardElement(wordObj.text, wordObj.type, true);
+                card.onclick = () => {
+                    sound.playPop();
+                    // スロットから取り除いてバンクへ戻す
+                    appState.selectedWords.splice(idx, 1);
+                    renderSentenceSlots();
+                    renderWordBank();
+                };
+                container.appendChild(card);
+            });
+        }
+
+        // 単語バンク描画（選択肢カード）
+        function renderWordBank() {
+            const container = document.getElementById('wordBankContainer');
+            container.innerHTML = '';
+
+            let availableCards = [];
+
+            if (appState.level === 'free') {
+                availableCards = freeModeCards.map(c => ({ ...c }));
+            } else {
+                const q = getCurrentQuestion();
+                // お題に必要なカードリスト
+                const required = q.target.map(w => ({ text: w, type: getWordType(w) }));
+
+                // ダミーの選択肢（名詞、助詞、動詞を候補から自動抽出）
+                const dummyNouns = ['うさぎ', 'パン', 'くま', 'りんご', 'みず', 'ほん', 'こうえん', 'がっこう', 'でんしゃ'].filter(w => !q.target.includes(w));
+                const dummyParticles = ['で', 'に', 'と', 'へ', 'を', 'が'].filter(w => !q.target.includes(w));
+                const dummyVerbs = ['のむ', 'あるく', 'みる', 'あそぶ', 'うたう', 'いく', 'のる'].filter(w => !q.target.includes(w));
+
+                const extraCards = [
+                    { text: dummyNouns[0], type: 'noun' },
+                    { text: dummyParticles[0], type: 'particle' },
+                    { text: dummyVerbs[0], type: 'verb' }
+                ];
+
+                availableCards = [...required, ...extraCards];
+
+                if (appState.shuffle) {
+                    // カードの文言に基づいてシャッフル
+                    availableCards.sort((a, b) => (a.text.charCodeAt(0) * 17 % 11) - (b.text.charCodeAt(0) * 17 % 11));
+                }
+            }
+
+            // すでに選択スロットに入っている分を減らす（同語重複のカウント考慮）
+            const selectedCounts = {};
+            appState.selectedWords.forEach(w => {
+                selectedCounts[w.text] = (selectedCounts[w.text] || 0) + 1;
+            });
+
+            availableCards.forEach((cardObj) => {
+                if (selectedCounts[cardObj.text] && selectedCounts[cardObj.text] > 0) {
+                    selectedCounts[cardObj.text]--;
+                    return; // スロットに入っている分はバンクに表示しない
+                }
+
+                const card = createCardElement(cardObj.text, cardObj.type, false);
+                card.onclick = () => {
+                    sound.playPop();
+                    speakText(cardObj.text);
+                    appState.selectedWords.push(cardObj);
+                    renderSentenceSlots();
+                    renderWordBank();
+                };
+                container.appendChild(card);
+            });
+        }
+
+        // カード要素の作成
+        function createCardElement(text, type, isInSlot) {
+            const card = document.createElement('button');
+            
+            let bgClass = 'bg-cardNoun text-sky-900 border-sky-300';
+            if (type === 'particle') bgClass = 'bg-cardParticle text-pink-900 border-pink-300';
+            if (type === 'verb') bgClass = 'bg-cardVerb text-amber-900 border-amber-300';
+            if (type === 'adverb') bgClass = 'bg-cardAdverb text-emerald-900 border-emerald-300';
+
+            card.className = `word-card px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl border-2 sm:border-3 text-base sm:text-xl font-bold ${bgClass} animate-pop cursor-pointer flex items-center justify-center select-none`;
+            card.innerText = text;
+
+            if (isInSlot) {
+                card.classList.add('ring-2', 'sm:ring-3', 'ring-amber-300/80');
+            }
+
+            return card;
+        }
+
+        // 判定処理（「できた！」ボタン）
+        function checkAnswer() {
+            if (appState.selectedWords.length === 0) {
+                speakText('カードを えらんでね');
+                return;
+            }
+
+            const currentSentence = appState.selectedWords.map(w => w.text).join(' ');
+            const spokenSentence = appState.selectedWords.map(w => w.text).join('');
+
+            // フリー作成モードの判定
+            if (appState.level === 'free') {
+                if (isValidSentence(appState.selectedWords)) {
+                    sound.playSuccess();
+                    triggerSuccessFX();
+                    speakText(spokenSentence + '！ とても すてきな ぶんしょうだね！');
+                } else {
+                    sound.playWrong();
+                    triggerWrongFX();
+                    speakText(spokenSentence + '。 ぶんしょうに なっていないよ。 もういちど かんがえてみよう！');
+                }
+                return;
+            }
+
+            const q = getCurrentQuestion();
+            const targetSentence = q.target.join(' ');
+
+            if (currentSentence === targetSentence) {
+                sound.playSuccess();
+                triggerSuccessFX();
+                speakText(spokenSentence + '！ せいかい！ すごいね！', () => {
+                    setTimeout(() => {
+                        appState.currentQuestionIndex++;
+                        // すべての問題を終えたら再度ランダムにシャッフルして新しい順序にする
+                        if (appState.currentQuestionIndex >= appState.currentQuestions.length) {
+                            initQuestions();
+                        }
+                        appState.selectedWords = [];
+                        renderGame();
+                    }, 400); // 正解後の待機時間を400msに短縮しテンポよく移行
+                });
+            } else {
+                sound.playWrong();
+                triggerWrongFX();
+                speakText(spokenSentence + '。 もういちど かんがえてみよう！');
+            }
+        }
+
+        function triggerWrongFX() {
+            const canvas = document.getElementById('fxCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            let start = null;
+            function animateFX(timestamp) {
+                if (!start) start = timestamp;
+                const progress = (timestamp - start) / 800; // 800ミリ秒（0.8秒間）表示
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                if (progress < 1.0) {
+                    const alpha = Math.sin(progress * Math.PI); // フェードイン＆アウト
+                    const scale = 1 + Math.sin(progress * Math.PI * 3) * 0.05; // わずかに震える演出
+
+                    ctx.save();
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.scale(scale, scale);
+                    ctx.globalAlpha = alpha;
+                    ctx.strokeStyle = '#EF4444'; // 赤色
+                    ctx.lineWidth = 20;
+                    ctx.lineCap = 'round';
+
+                    const size = 65;
+                    // ✖の1本目
+                    ctx.beginPath();
+                    ctx.moveTo(-size, -size);
+                    ctx.lineTo(size, size);
+                    ctx.stroke();
+
+                    // ✖の2本目
+                    ctx.beginPath();
+                    ctx.moveTo(size, -size);
+                    ctx.lineTo(-size, size);
+                    ctx.stroke();
+
+                    ctx.restore();
+                    requestAnimationFrame(animateFX);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+
+            requestAnimationFrame(animateFX);
+        }
+
+        // 花丸・紙吹雪キャンバス演出
+        function triggerSuccessFX() {
+            const canvas = document.getElementById('fxCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            let particles = [];
+            for (let i = 0; i < 40; i++) {
+                particles.push({
+                    x: canvas.width / 2,
+                    y: canvas.height / 2,
+                    vx: (Math.random() - 0.5) * 12,
+                    vy: (Math.random() - 0.5) * 12 - 4,
+                    color: ['#FF6B6B', '#4ECDC4', '#FFE66D', '#FF8E53', '#A8E6CF'][Math.floor(Math.random() * 5)],
+                    size: Math.random() * 12 + 6,
+                    life: 1.0
+                });
+            }
+
+            let start = null;
+            function animateFX(timestamp) {
+                if (!start) start = timestamp;
+                const progress = (timestamp - start) / 1000;
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // 中央に花丸を描画
+                if (progress < 1.2) {
+                    const alpha = Math.min(1, Math.sin(progress * Math.PI / 1.2));
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.strokeStyle = '#E11D48';
+                    ctx.lineWidth = 12;
+                    ctx.beginPath();
+                    ctx.arc(canvas.width / 2, canvas.height / 2, 80, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(canvas.width / 2, canvas.height / 2, 50, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 紙吹雪アニメーション
+                particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.2; // 重力
+                    p.life -= 0.02;
+
+                    if (p.life > 0) {
+                        ctx.fillStyle = p.color;
+                        ctx.globalAlpha = p.life;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+
+                if (progress < 1.5) {
+                    requestAnimationFrame(animateFX);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+
+            requestAnimationFrame(animateFX);
+        }
+
+        // 教員設定モーダル操作
+        function openSettingsModal() {
+            updateModalUI();
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function updateModalUI() {
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                const lvl = btn.dataset.level;
+                if (lvl === appState.level) {
+                    btn.classList.add('bg-amber-400', 'text-amber-950', 'border-amber-500');
+                    btn.classList.remove('bg-amber-50');
+                } else {
+                    btn.classList.remove('bg-amber-400', 'text-amber-950', 'border-amber-500');
+                    btn.classList.add('bg-amber-50');
+                }
+
+                btn.onclick = () => {
+                    appState.level = lvl;
+                    updateModalUI();
+                };
+            });
+
+            document.getElementById('speechRateInput').value = appState.speechRate;
+            document.getElementById('shuffleCardsCheck').checked = appState.shuffle;
+        }
+
+        function saveSettingsFromModal() {
+            appState.speechRate = parseFloat(document.getElementById('speechRateInput').value);
+            appState.shuffle = document.getElementById('shuffleCardsCheck').checked;
+            saveSettings();
+            initQuestions(); // 難易度変更時にも問題をランダム初期化
+            appState.selectedWords = [];
+        }
+
+        // タッチ＆ズーム動作無効化
+        function preventTouches() {
+            document.addEventListener('gesturestart', function(e) {
+                e.preventDefault();
+            });
+
+            let lastTouchEnd = 0;
+            document.addEventListener('touchend', function(e) {
+                const now = (new Date()).getTime();
+                if (now - lastTouchEnd <= 300) {
+                    if (!e.target.closest('#teacherSettingBtn')) {
+                        e.preventDefault();
+                    }
+                }
+                lastTouchEnd = now;
+            }, { passive: false });
+        }
+
+        // イベント初期化
+        window.onload = function() {
+            loadSettings();
+
+            // 「▶️ はじめる」ボタンタップ処理
+            const startBtn = document.getElementById('startAppBtn');
+            const startAppAction = (e) => {
+                if (e) e.preventDefault();
+                sound.init();
+                sound.playPop();
+
+                document.getElementById('startScreen').classList.add('hidden');
+                document.getElementById('mainScreen').classList.remove('hidden');
+                
+                initQuestions(); // ゲーム開始時に出題順をランダム化
+                appState.selectedWords = [];
+                renderGame();
+
+                // お題の音声朗読（正解文をお手本として読み上げ）
+                speakPromptOtehon();
+            };
+
+            startBtn.addEventListener('click', startAppAction);
+
+            // 🏠 もどるボタン
+            document.getElementById('backToStartBtn').addEventListener('click', () => {
+                sound.playPop();
+                document.getElementById('mainScreen').classList.add('hidden');
+                document.getElementById('startScreen').classList.remove('hidden');
+            });
+
+            // 教員設定ボタン (トリプルタップ処理)
+            let teacherBtnTapCount = 0;
+            let teacherBtnTapTimer = null;
+            const teacherBtn = document.getElementById('teacherSettingBtn');
+
+            teacherBtn.addEventListener('click', () => {
+                teacherBtnTapCount++;
+                sound.playPop();
+
+                if (teacherBtnTapTimer) clearTimeout(teacherBtnTapTimer);
+
+                if (teacherBtnTapCount >= 3) {
+                    teacherBtnTapCount = 0;
+                    openSettingsModal();
+                } else {
+                    teacherBtnTapTimer = setTimeout(() => {
+                        teacherBtnTapCount = 0;
+                    }, 600);
+                }
+            });
+
+            // 各アクションボタン
+            document.getElementById('checkBtn').addEventListener('click', checkAnswer);
+
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                sound.playClear();
+                appState.selectedWords = [];
+                renderSentenceSlots();
+                renderWordBank();
+            });
+
+            document.getElementById('listenCurrentBtn').addEventListener('click', () => {
+                if (appState.selectedWords.length === 0) {
+                    speakText('カードが まだ ないよ');
+                } else {
+                    const text = appState.selectedWords.map(w => w.text).join('');
+                    speakText(text);
+                }
+            });
+
+            document.getElementById('speakWholePromptBtn').addEventListener('click', () => {
+                speakPromptOtehon();
+            });
+
+            // 設定モーダルイベント
+            document.getElementById('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+            document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+                saveSettingsFromModal();
+                closeSettingsModal();
+                renderGame();
+            });
+
+            document.getElementById('resetSettingsBtn').addEventListener('click', () => {
+                localStorage.removeItem(STORAGE_KEY);
+                appState.level = '3';
+                appState.speechRate = 0.8;
+                appState.shuffle = true;
+                initQuestions();
+                appState.selectedWords = [];
+                updateModalUI();
+            });
+
+            preventTouches();
+        };
+    </script>
+</body>
+</html>
